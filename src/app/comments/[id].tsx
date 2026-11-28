@@ -36,6 +36,7 @@ import { CommentContent } from '@/components/CommentContent';
 import { CommentIdentityBadges } from '@/components/CommentIdentityBadges';
 import { LikeButton } from '@/components/LikeButton';
 import { QueryErrorView } from '@/components/QueryErrorView';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { StableAvatar } from '@/components/StableAvatar';
 import {
   FloatingSurface,
@@ -602,6 +603,7 @@ export default function CommentScreen() {
         }}
         onClose={() => setCommentAction(null)}
       />
+      <RightEdgeBackBand />
     </NativeView>
   );
 }
