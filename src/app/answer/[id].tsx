@@ -175,6 +175,9 @@ function AnswerDetailScreen() {
   const rightEdgeBackGesture = useMemo(
     () =>
       Gesture.Pan()
+        // 关键：强制回调跑在 JS 线程。新架构 + worklets 下 RNGH v3 默认把
+        // 回调当 worklet 跑在 UI 线程运行时，在里面调 router.back() 会闪退。
+        .runOnJS(true)
         .activeOffsetX(-15)
         .failOffsetY([-15, 15])
         .onEnd((event) => {
@@ -182,7 +185,9 @@ function AnswerDetailScreen() {
             event.translationX <= -RIGHT_EDGE_BACK_DISTANCE_PX ||
             event.velocityX <= -500
           ) {
-            router.back();
+            // 保险：彻底退出手势回调栈、RNGH 结束本次交互后再导航，
+            // 避免屏幕 pop 时手势处理器还在交互态中被销毁。
+            setTimeout(() => router.back(), 0);
           }
         }),
     [router],
