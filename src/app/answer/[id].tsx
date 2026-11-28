@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
+import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import PagerView, { type PagerViewRef } from 'react-native-pager-view';
 import { recordReadHistory } from '@/api/zhihu/history';
 import {
@@ -59,6 +60,14 @@ export default function AnswerScreen() {
   }
   return <AnswerDetailScreen />;
 }
+
+// 自用改造：右缘左滑返回。
+// PagerView 会抢走 iOS 系统的左缘返回手势，而 iOS 原生又不提供右缘返回，
+// 所以在右边缘盖一条透明手势带：只有这条窄带里的横向左滑触发返回，
+// 竖向手势通过 failOffsetY 让路给正文滚动。真机手感可调，建议 25~40。
+const RIGHT_EDGE_BACK_BAND_PX = 30;
+// 左滑超过这个距离（或速度达到 flick 阈值）才触发返回。
+const RIGHT_EDGE_BACK_DISTANCE_PX = 35;
 
 function AnswerDetailScreen() {
   const params = useLocalSearchParams<{
@@ -162,6 +171,22 @@ function AnswerDetailScreen() {
   const selectedId =
     selection.pagerKey === pagerKey ? selection.answerId : initialId;
   const pagerRef = useRef<PagerViewRef>(null);
+  // 右缘手势带：向左横滑结束即返回；竖向起手的拖动会提前 fail，交给正文滚动。
+  const rightEdgeBackGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetX(-15)
+        .failOffsetY([-15, 15])
+        .onEnd((event) => {
+          if (
+            event.translationX <= -RIGHT_EDGE_BACK_DISTANCE_PX ||
+            event.velocityX <= -500
+          ) {
+            router.back();
+          }
+        }),
+    [router],
+  );
 
   // 3. 构建 ID 列表
   const latestAnswerIds = useMemo(() => {
@@ -519,6 +544,20 @@ function AnswerDetailScreen() {
           </View>
         ))}
       </PagerView>
+      {/* 右缘手势带：透明覆盖层，只接管这条窄带内的横向手势。
+          头部是 zIndex 50 的浮层，右上角按钮不受影响。 */}
+      <GestureDetector gesture={rightEdgeBackGesture}>
+        <View
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: RIGHT_EDGE_BACK_BAND_PX,
+            backgroundColor: 'transparent',
+          }}
+        />
+      </GestureDetector>
       <ShareMenu
         visible={
           menuTarget?.pagerKey === pagerKey &&
