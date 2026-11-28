@@ -72,6 +72,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             SYMROOT="$GITHUB_WORKSPACE/build" \
+            DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -112,4 +113,14 @@ jobs:
           name: ios-unsigned-ipa
           path: ${{ steps.ios-artifact.outputs.path }}
           if-no-files-found: error
+          retention-days: 7
+
+      # 留着符号文件：万一再出崩溃，日志里的 imageOffset 才能还原成代码行。
+      - name: Upload dSYMs for symbolication
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-dsyms
+          path: build/**/*.dSYM
+          if-no-files-found: ignore
           retention-days: 7
