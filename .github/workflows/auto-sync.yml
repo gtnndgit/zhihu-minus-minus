@@ -1,0 +1,78 @@
+# 上游自动同步调度器（自用）。
+# 每天早上检查上游有没有新提交：有 → 自动 rebase 功能分支并触发 iOS 构建；
+# 无 → 空跑退出（ubuntu 秒级，几乎不耗额度）。
+#
+# 注意两个边界：
+# 1. GitHub 只会执行默认分支上的定时任务，所以本文件必须留在 main 上，
+#    而 fork 的 main 因此会落后于上游一个 CI 提交——无害，构建都走功能分支。
+# 2. GitHub 会在仓库 60 天无活动后自动停用定时任务；若上游发版但没自动出包，
+#    到 Actions 页面把这个工作流手动启用一次即可。
+name: Auto sync upstream (self-use)
+
+on:
+  schedule:
+    - cron: '30 1 * * *' # UTC 01:30 = 北京时间 09:30
+  workflow_dispatch:
+
+permissions:
+  contents: write # rebase 后 force push 功能分支
+  actions: write # 触发 iOS 构建工作流
+
+concurrency:
+  group: auto-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync & trigger build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v5
+        with:
+          ref: no-segment-menu-edge-back
+          fetch-depth: 0
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/huamurui/zhihu-minus-minus.git
+          git fetch upstream main
+
+      - name: Skip when upstream unchanged
+        id: check
+        run: |
+          if [ "$(git merge-base HEAD upstream/main)" = "$(git rev-parse upstream/main)" ]; then
+            echo "synced=false" >> "$GITHUB_OUTPUT"
+            echo "上游无新提交，跳过。"
+          else
+            echo "synced=true" >> "$GITHUB_OUTPUT"
+            echo "上游有新提交："
+            git log --oneline HEAD..upstream/main
+          fi
+
+      - name: Rebase onto upstream/main
+        if: steps.check.outputs.synced == 'true'
+        run: |
+          git config user.name "gtnndgit"
+          git config user.email "gtnndgit@users.noreply.github.com"
+          git rebase upstream/main
+
+      - name: Report rebase conflict
+        if: failure()
+        run: |
+          echo "::error::rebase 冲突：上游改动触及了你修改过的文件。远端分支未被改动，安全。把本工作流日志发给维护者处理即可。"
+
+      - name: Push rebased branch
+        if: steps.check.outputs.synced == 'true'
+        run: |
+          git push --force-with-lease origin no-segment-menu-edge-back
+
+      - name: Trigger iOS build
+        if: steps.check.outputs.synced == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 5
+          gh workflow run ios-self-build.yml --ref no-segment-menu-edge-back
