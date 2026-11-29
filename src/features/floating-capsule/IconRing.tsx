@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -68,19 +68,20 @@ export function IconRing({
         const meta = RING_ICON_META[icon.key];
         const toggleActive = isToggleActive(icon.key, voted, collected);
         return (
-          <ManagedRingIcon
-            key={icon.key}
-            icon={icon}
-            isActive={isActive}
-            iconName={
-              (toggleActive ? meta.iconActive : meta.icon) as keyof typeof Ionicons.mapping
-            }
-            label={meta.label}
-            toggleActive={toggleActive}
-            centerX={centerX}
-            centerY={centerY}
-            onExecute={onExecute}
-          />
+          <React.Fragment key={icon.key}>
+            <ManagedRingIcon
+              icon={icon}
+              isActive={isActive}
+              iconName={
+                (toggleActive ? meta.iconActive : meta.icon) as keyof typeof Ionicons.mapping
+              }
+              accessibilityLabel={meta.accessibilityLabel}
+              toggleActive={toggleActive}
+              centerX={centerX}
+              centerY={centerY}
+              onExecute={onExecute}
+            />
+          </React.Fragment>
         );
       })}
     </>
@@ -91,7 +92,7 @@ interface ManagedRingIconProps {
   icon: RingIcon;
   isActive: boolean;
   iconName: keyof typeof Ionicons.mapping;
-  label: string;
+  accessibilityLabel: string;
   toggleActive: boolean;
   centerX: number;
   centerY: number;
@@ -103,7 +104,7 @@ function ManagedRingIcon({
   icon,
   isActive,
   iconName,
-  label,
+  accessibilityLabel,
   toggleActive,
   centerX,
   centerY,
@@ -126,6 +127,8 @@ function ManagedRingIcon({
   return (
     <GestureDetector gesture={tap}>
       <Animated.View
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole="button"
         style={[
           styles.iconSlot,
           scale,
@@ -140,12 +143,9 @@ function ManagedRingIcon({
       >
         <Ionicons
           name={iconName}
-          size={18}
+          size={24}
           color={isActive ? '#000000' : toggleActive ? '#ff7a45' : '#ffffff'}
         />
-        <Text style={[styles.label, isActive && styles.labelActive]}>
-          {label}
-        </Text>
       </Animated.View>
     </GestureDetector>
   );
@@ -159,19 +159,5 @@ const styles = StyleSheet.create({
     borderRadius: ICON_SIZE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  label: {
-    position: 'absolute',
-    top: ICON_SIZE + 1,
-    fontSize: 9,
-    color: '#ffffff',
-    backgroundColor: '#000000aa',
-    paddingHorizontal: 4,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  labelActive: {
-    color: '#000000',
-    backgroundColor: 'rgba(255,255,255,0.9)',
   },
 });

@@ -573,11 +573,8 @@ export const AnswerDetailView = ({
           'answer',
           activeCollected === true,
         ),
-      onExport: () => void findMoreAction('export-content')?.(),
-      onSystemShare: () => void findMoreAction('system-share')?.(),
-      onShareTitleAndLink: () => void findMoreAction('share-information')?.(),
-      onCopyLink: () => void findMoreAction('copy-link')?.(),
-      onCopyMarkdown: () => void findMoreAction('copy-markdown')?.(),
+      onShare: () => void findMoreAction('system-share')?.(),
+      onMore: () => setMenuVisible(true),
     }),
     [
       router,
