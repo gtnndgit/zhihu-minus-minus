@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons/Ionicons';
-import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -19,8 +18,9 @@ import { Text } from '@/components/Themed';
 // 常态：短按进评论区、按住拖动（松手吸附最近边缘）、长按 0.5s 进管理态。
 // 管理态：图标环绕展开（点按或拖到图标上松手执行，判定半径大于视觉半径），
 // 全向拖动，点空白退出。
-// 透明度三档：交互 100% / 常态 60% / 滚动中或 5 秒无触摸 15%（近乎隐身）。
-// 位置持久化到 AsyncStorage，重启保持。
+// 透明度三档（全部由共享值在 UI 线程推导）：交互 100% / 常态 60% /
+// 滚动中或 5 秒无触摸 15%（近乎隐身）。
+// 位置持久化到 SecureStore，重启保持。
 
 const PILL_SIZE = 44;
 const PILL_MARGIN = 10;
@@ -47,8 +47,8 @@ export interface FloatingPillAction {
 
 interface FloatingCommentPillProps {
   answerId: string;
-  /** 内容滚动中（由阅读页滚动回调驱动），触发隐身态 */
-  contentScrolling?: boolean;
+  /** 内容滚动信号（1=滚动中），由阅读页滚动回调写入的共享值 */
+  scrollingV: SharedValue<number>;
   actions: FloatingPillAction[];
 }
 
@@ -56,51 +56,6 @@ type PillSide = 'left' | 'right';
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), Math.max(min, max));
-
-function usePillOpacity(
-  interacting: boolean,
-  manage: boolean,
-  contentScrolling?: boolean,
-) {
-  const opacity = useSharedValue(OPACITY_VISIBLE);
-  const [idle, setIdle] = useState(false);
-  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const armIdleTimer = useCallback(() => {
-    if (idleTimer.current) clearTimeout(idleTimer.current);
-    setIdle(false);
-    idleTimer.current = setTimeout(() => setIdle(true), IDLE_MS);
-  }, []);
-
-  useEffect(() => {
-    armIdleTimer();
-    return () => {
-      if (idleTimer.current) clearTimeout(idleTimer.current);
-    };
-  }, [armIdleTimer]);
-
-  // 内容滚动期间直接进入隐身态；滚动停止重新计时。
-  useEffect(() => {
-    if (contentScrolling) {
-      if (idleTimer.current) clearTimeout(idleTimer.current);
-      setIdle(true);
-    } else {
-      armIdleTimer();
-    }
-  }, [contentScrolling, armIdleTimer]);
-
-  useEffect(() => {
-    const target =
-      interacting || manage
-        ? OPACITY_INTERACTIVE
-        : contentScrolling || idle
-          ? OPACITY_IDLE
-          : OPACITY_VISIBLE;
-    opacity.value = withTiming(target, { duration: 180 });
-  }, [interacting, manage, contentScrolling, idle, opacity]);
-
-  return opacity;
-}
 
 interface ManagedIconProps {
   action: FloatingPillAction;
@@ -112,12 +67,15 @@ interface ManagedIconProps {
   dragY: SharedValue<number>;
   highlight: SharedValue<number>;
   manageV: SharedValue<number>;
+  interactingV: SharedValue<number>;
+  idleV: SharedValue<number>;
+  scrollingV: SharedValue<number>;
   dimWv: SharedValue<number>;
   dimHv: SharedValue<number>;
   onExecute: (index: number) => void;
 }
 
-// 管理态的单个环绕图标：位置/高亮/出现动画全部由共享值在 UI 线程推导。
+// 管理态的单个环绕图标：位置/高亮/透明度/出现动画全部由共享值在 UI 线程推导。
 function ManagedIcon({
   action,
   angle,
@@ -128,6 +86,9 @@ function ManagedIcon({
   dragY,
   highlight,
   manageV,
+  interactingV,
+  idleV,
+  scrollingV,
   dimWv,
   dimHv,
   onExecute,
@@ -150,13 +111,21 @@ function ManagedIcon({
       dimHv.value - BOTTOM_SAFE - ICON_SIZE,
     );
     const isHighlighted = highlight.value === index;
+    const targetOpacity =
+      interactingV.value || manageV.value
+        ? OPACITY_INTERACTIVE
+        : scrollingV.value > 0 || idleV.value
+          ? OPACITY_IDLE
+          : OPACITY_VISIBLE;
     return {
       position: 'absolute' as const,
       left: ix,
       top: iy,
       width: ICON_SIZE,
       height: ICON_SIZE + 14,
-      opacity: withTiming(manageV.value ? 1 : 0, { duration: 150 }),
+      opacity: withTiming(manageV.value ? targetOpacity : 0, {
+        duration: 150,
+      }),
       transform: [
         {
           scale: withSpring(
@@ -209,7 +178,7 @@ function ManagedIcon({
 
 export function FloatingCommentPill({
   answerId,
-  contentScrolling,
+  scrollingV,
   actions,
 }: FloatingCommentPillProps) {
   const router = useRouter();
@@ -219,7 +188,6 @@ export function FloatingCommentPill({
   const [side, setSide] = useState<PillSide>('right');
   const [baseY, setBaseY] = useState(TOP_SAFE);
   const [manage, setManage] = useState(false);
-  const [interacting, setInteracting] = useState(false);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
   const baseYv = useSharedValue(TOP_SAFE);
@@ -228,6 +196,8 @@ export function FloatingCommentPill({
   const dimWv = useSharedValue(dimW);
   const dimHv = useSharedValue(dimH);
   const manageV = useSharedValue(0);
+  const interactingV = useSharedValue(0);
+  const idleV = useSharedValue(0);
 
   useEffect(() => {
     dimWv.value = dimW;
@@ -260,7 +230,7 @@ export function FloatingCommentPill({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const opacity = usePillOpacity(interacting, manage, contentScrolling);
+  const opacity = useSharedValue(OPACITY_VISIBLE);
 
   const persist = useCallback(async (nextSide: PillSide, y: number) => {
     try {
@@ -284,26 +254,49 @@ export function FloatingCommentPill({
     [actions],
   );
 
-  // ===== 常态手势 =====
-  const markTouch = useCallback(() => {
-    setInteracting(true);
-    if (idleTimer.current) clearTimeout(idleTimer.current);
-    setIdle(false);
-  }, []);
-
+  // 空闲计时：5 秒无触摸 → 隐身态（shared 值，UI 线程读取）
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const armIdleTimer = useCallback(() => {
+  const markTouch = useCallback(() => {
+    interactingV.value = 1;
+    idleV.value = 0;
     if (idleTimer.current) clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(() => setInteracting(false), IDLE_MS);
+    idleTimer.current = setTimeout(() => {
+      idleV.value = 1;
+    }, IDLE_MS);
+  }, [interactingV, idleV]);
+  const releaseTouch = useCallback(() => {
+    interactingV.value = 0;
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => {
+      idleV.value = 1;
+    }, IDLE_MS);
+  }, [interactingV, idleV]);
+
+  useEffect(() => {
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    return () => {
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+    };
   }, []);
 
+  // 图标角度：以「指向屏幕内侧」方向为中心 ±60° 展开
+  const angles = useMemo(() => {
+    const count = actions.length || 1;
+    const spread = 2.1; // ≈ 120° 包络
+    return Array.from(
+      { length: count },
+      (_, i) => Math.PI - spread / 2 + (spread * i) / Math.max(count - 1, 1),
+    );
+  }, [actions.length]);
+
+  // ===== 常态手势 =====
   const normalPan = useMemo(
     () =>
       Gesture.Pan()
         .runOnJS(true)
         .minDistance(12)
         .onTouchesDown(() => {
-          runOnJS(markTouch)();
+          markTouch();
           opacity.value = withTiming(OPACITY_INTERACTIVE, { duration: 120 });
         })
         .onUpdate((event) => {
@@ -332,14 +325,16 @@ export function FloatingCommentPill({
           dragY.value = 0;
           const nextSide = sideV.value;
           dragX.value = withSpring(0);
+          markTouch();
           runOnJS(persist)(nextSide, nextBaseY);
-          runOnJS(setInteracting)(false);
-          runOnJS(armIdleTimer)();
           if (nextSide !== side) runOnJS(setSide)(nextSide);
           opacity.value = withTiming(OPACITY_VISIBLE, { duration: 180 });
+        })
+        .onFinalize(() => {
+          releaseTouch();
         }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [markTouch, armIdleTimer, persist, side, opacity],
+    [markTouch, releaseTouch, persist, side, opacity],
   );
 
   const tap = useMemo(
@@ -347,7 +342,7 @@ export function FloatingCommentPill({
       Gesture.Tap()
         .runOnJS(true)
         .onTouchesDown(() => {
-          runOnJS(markTouch)();
+          markTouch();
           opacity.value = withTiming(OPACITY_INTERACTIVE, { duration: 120 });
         })
         .onEnd(() => {
@@ -403,8 +398,7 @@ export function FloatingCommentPill({
           for (let i = 0; i < actions.length; i += 1) {
             const theta = angles[i] ?? Math.PI;
             const inward = sideV.value === 'right' ? 1 : -1;
-            const ix =
-              absCx + ICON_RADIUS * Math.cos(theta) * inward;
+            const ix = absCx + ICON_RADIUS * Math.cos(theta) * inward;
             const iy = absCy - ICON_RADIUS * Math.sin(theta);
             const dx = event.absoluteX - ix;
             const dy = event.absoluteY - iy;
@@ -426,6 +420,7 @@ export function FloatingCommentPill({
           dragY.value = 0;
           const nextSide = sideV.value;
           dragX.value = withSpring(0);
+          markTouch();
           runOnJS(persist)(nextSide, nextBaseY);
           if (nextSide !== side) runOnJS(setSide)(nextSide);
           if (hit >= 0) {
@@ -434,7 +429,7 @@ export function FloatingCommentPill({
           }
         }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [angles, actions.length, executeAction, persist, side],
+    [angles, actions.length, executeAction, markTouch, persist, side],
   );
 
   const editTapOutside = useMemo(
@@ -453,13 +448,19 @@ export function FloatingCommentPill({
       sideV.value === 'right'
         ? dimWv.value - PILL_MARGIN - PILL_SIZE / 2
         : PILL_MARGIN + PILL_SIZE / 2;
+    const targetOpacity =
+      interactingV.value || manageV.value
+        ? OPACITY_INTERACTIVE
+        : scrollingV.value > 0 || idleV.value
+          ? OPACITY_IDLE
+          : OPACITY_VISIBLE;
     return {
       position: 'absolute' as const,
       left: cx - PILL_SIZE / 2 + dragX.value,
       top: baseYv.value + dragY.value,
       width: PILL_SIZE,
       height: PILL_SIZE,
-      opacity: opacity.value,
+      opacity: withTiming(targetOpacity, { duration: 180 }),
       transform: [{ scale: withSpring(manageV.value ? 1.12 : 1) }],
     };
   });
@@ -484,6 +485,9 @@ export function FloatingCommentPill({
           dragY={dragY}
           highlight={highlight}
           manageV={manageV}
+          interactingV={interactingV}
+          idleV={idleV}
+          scrollingV={scrollingV}
           dimWv={dimWv}
           dimHv={dimHv}
           onExecute={executeAction}
@@ -498,6 +502,9 @@ export function FloatingCommentPill({
       dragY,
       highlight,
       manageV,
+      interactingV,
+      idleV,
+      scrollingV,
       dimWv,
       dimHv,
       executeAction,
@@ -508,12 +515,7 @@ export function FloatingCommentPill({
     <>
       {manage ? (
         <GestureDetector gesture={editTapOutside}>
-          <Animated.View
-            style={[
-              catchLayerStyle,
-              styles.catchLayer,
-            ]}
-          />
+          <Animated.View style={[catchLayerStyle, styles.catchLayer]} />
         </GestureDetector>
       ) : null}
       {manage ? iconNodes : null}
