@@ -102,14 +102,18 @@ function ManagedIcon({
         ? dimWv.value - PILL_MARGIN - PILL_SIZE / 2
         : PILL_MARGIN + PILL_SIZE / 2;
     const cy = baseYv.value + PILL_SIZE / 2 + dragY.value;
-    const ix = clamp(
-      cx + ICON_RADIUS * Math.cos(angle) * inward - ICON_SIZE / 2,
-      PILL_MARGIN,
+    const ix = Math.min(
+      Math.max(
+        cx + ICON_RADIUS * Math.cos(angle) * inward - ICON_SIZE / 2,
+        PILL_MARGIN,
+      ),
       dimWv.value - PILL_MARGIN - ICON_SIZE,
     );
-    const iy = clamp(
-      cy - ICON_RADIUS * Math.sin(angle) - ICON_SIZE / 2,
-      TOP_SAFE,
+    const iy = Math.min(
+      Math.max(
+        cy - ICON_RADIUS * Math.sin(angle) - ICON_SIZE / 2,
+        TOP_SAFE,
+      ),
       dimHv.value - BOTTOM_SAFE - ICON_SIZE,
     );
     const isHighlighted = highlight.value === index;
@@ -459,7 +463,13 @@ export function FloatingCommentPill({
     return {
       position: 'absolute' as const,
       left: cx - PILL_SIZE / 2 + dragX.value,
-      top: baseYv.value + dragY.value,
+      top: Math.min(
+        Math.max(
+          baseYv.value + dragY.value,
+          TOP_SAFE,
+        ),
+        dimHv.value - BOTTOM_SAFE - PILL_SIZE,
+      ),
       width: PILL_SIZE,
       height: PILL_SIZE,
       opacity: withTiming(targetOpacity, { duration: 180 }),

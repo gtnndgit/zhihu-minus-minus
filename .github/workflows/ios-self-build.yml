@@ -26,6 +26,7 @@ env:
   NODE_VERSION: 24.x
   SENTRY_DISABLE_AUTO_UPLOAD: "true"
   SENTRY_ALLOW_FAILURE: "true"
+  SOURCEMAP_FILE: ${{ github.workspace }}/build/main.jsbundle.map
 
 jobs:
   build-ios:
@@ -122,5 +123,15 @@ jobs:
         with:
           name: ios-dsyms
           path: build/**/*.dSYM
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # JS 侧符号表：[react-render] 日志里的 main.jsbundle 偏移量靠它还原。
+      - name: Upload JS sourcemap for symbolication
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sourcemap
+          path: build/main.jsbundle.map
           if-no-files-found: ignore
           retention-days: 7
