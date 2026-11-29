@@ -7,6 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useColorScheme } from '@/components/useColorScheme';
 import Svg, { Circle } from 'react-native-svg';
 import {
   RING_ICON_META,
@@ -114,6 +115,9 @@ function ManagedRingIcon({
     transform: [{ scale: withSpring(isActive ? 1.3 : 1) }],
   }));
 
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+
   const tap = useMemo(
     () =>
       Gesture.Tap()
@@ -137,7 +141,9 @@ function ManagedRingIcon({
             top: centerY + icon.y - ICON_SIZE / 2,
             backgroundColor: isActive
               ? 'rgba(255,255,255,0.9)'
-              : 'rgba(0,0,0,0.75)',
+              : isDark
+                ? 'rgba(0,0,0,0.75)'
+                : 'rgba(40,40,40,0.82)',
           },
         ]}
       >

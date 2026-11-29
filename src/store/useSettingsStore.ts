@@ -146,6 +146,19 @@ function isValidUnreadBadgeStyle(value: unknown): value is UnreadBadgeStyle {
   return UNREAD_BADGE_STYLE_OPTIONS.some((option) => option.value === value);
 }
 
+function isValidCapsulePosition(
+  value: unknown,
+): value is { x: number; y: number } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { x?: unknown }).x === 'number' &&
+    typeof (value as { y?: unknown }).y === 'number' &&
+    Number.isFinite((value as { x: number }).x) &&
+    Number.isFinite((value as { y: number }).y)
+  );
+}
+
 function isValidRichContentRenderer(v: unknown): v is RichContentRenderer {
   return v === 'webview' || v === 'native-v2';
 }
@@ -259,6 +272,8 @@ export interface AppSettings {
   filterKeepFollowing: boolean;
   /** 我关注的人赞过的内容永不过滤 */
   filterKeepUpvotedByFollowee: boolean;
+  /** 悬浮评论胶囊的拖动位置；undefined 表示用户尚未拖动过，使用组件内置默认位置。 */
+  capsulePosition?: { x: number; y: number };
 }
 
 interface SettingsState extends AppSettings {
@@ -283,6 +298,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   enableSegmentTap: true,
   answerReadingMode: 'detail',
   doubleTapAction: undefined,
+  capsulePosition: undefined,
   enablePrivateMessaging: false,
   performanceMode: false,
   enablePressFeedback: true,
@@ -371,6 +387,13 @@ export const useSettingsStore = create<SettingsState>()(
             !isValidDoubleTapAction(nextSettings.doubleTapAction)
           ) {
             nextSettings.doubleTapAction = undefined;
+          }
+          // 胶囊位置校验：非法值回退为 undefined，组件据此使用内置默认位置
+          if (
+            nextSettings.capsulePosition !== undefined &&
+            !isValidCapsulePosition(nextSettings.capsulePosition)
+          ) {
+            nextSettings.capsulePosition = undefined;
           }
           if (typeof nextSettings.enablePressFeedback !== 'boolean') {
             nextSettings.enablePressFeedback = true;

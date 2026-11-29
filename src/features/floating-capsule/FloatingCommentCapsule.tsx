@@ -1,5 +1,11 @@
 import * as Haptics from 'expo-haptics';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Dimensions, Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   runOnJS,
@@ -9,6 +15,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { CommentBubbleIcon } from '@/components/CommentBubbleIcon';
+import { useColorScheme } from '@/components/useColorScheme';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import { IconRing } from './IconRing';
 import {
   RING_ICON_KEYS,
@@ -58,12 +66,28 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
     collected = false,
   } = props;
 
-  const translateX = useSharedValue(SCREEN_W - CAPSULE_SIZE - EDGE_MARGIN);
-  const translateY = useSharedValue(SCREEN_H * 0.6);
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const capsulePosition = useSettingsStore((state) => state.capsulePosition);
+  const updateSettings = useSettingsStore((state) => state.updateSettings);
+
+  const translateX = useSharedValue(
+    capsulePosition?.x ?? SCREEN_W - CAPSULE_SIZE - EDGE_MARGIN,
+  );
+  const translateY = useSharedValue(capsulePosition?.y ?? SCREEN_H * 0.6);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const opacity = useSharedValue(0.6);
   const menuOpenV = useSharedValue(0);
+
+  // persist 的 SecureStore 水合是异步的：store 位置就绪后同步一次
+  // （仅当用户本次会话尚未拖动过，避免覆盖正在进行的交互）
+  const userMovedRef = useRef(false);
+  useEffect(() => {
+    if (userMovedRef.current || !capsulePosition) return;
+    translateX.value = capsulePosition.x;
+    translateY.value = capsulePosition.y;
+  }, [capsulePosition, translateX, translateY]);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [ringIcons, setRingIcons] = useState<RingIcon[]>([]);
@@ -71,14 +95,26 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
   const [activeKey, setActiveKey] = useState<RingIconKey | null>(null);
   const activeKeyRef = useRef<RingIconKey | null>(null);
 
-  const snapToEdge = useCallback((x: number) => {
-    'worklet';
-    const goRight = x > SCREEN_W / 2;
-    translateX.value = withSpring(
-      goRight ? SCREEN_W - CAPSULE_SIZE - EDGE_MARGIN : EDGE_MARGIN,
-      { damping: 18, stiffness: 180 },
-    );
-  }, [translateX]);
+  // 松手吸附 + 位置持久化。内部调用 updateSettings（纯 JS 函数），
+  // 因此本函数必须是 JS 侧函数，从手势 worklet 里通过 runOnJS 调用。
+  const snapToEdge = useCallback(
+    (x: number, y: number) => {
+      userMovedRef.current = true;
+      const goRight = x > SCREEN_W / 2;
+      const targetX = goRight
+        ? SCREEN_W - CAPSULE_SIZE - EDGE_MARGIN
+        : EDGE_MARGIN;
+      translateX.value = withSpring(targetX, {
+        damping: 18,
+        stiffness: 180,
+      });
+      translateY.value = y;
+      void updateSettings({
+        capsulePosition: { x: targetX, y },
+      });
+    },
+    [translateX, translateY, updateSettings],
+  );
 
   const closeRing = useCallback(() => {
     setMenuOpen(false);
@@ -166,12 +202,12 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
         SCREEN_H - CAPSULE_SIZE - 80,
       );
     })
-    .onEnd(() => {
+    .onEnd((e) => {
       if (menuOpenV.value === 1) {
         runOnJS(commitSelection)();
         return;
       }
-      snapToEdge(translateX.value);
+      runOnJS(snapToEdge)(translateX.value, translateY.value);
       opacity.value = withSpring(0.6);
     });
 
@@ -257,8 +293,18 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
         />
       ) : null}
       <GestureDetector gesture={composed}>
-        <Animated.View style={[styles.capsule, capsuleStyle]}>
-          <CommentBubbleIcon size={24} />
+        <Animated.View
+          style={[
+            styles.capsule,
+            capsuleStyle,
+            {
+              backgroundColor: isDark
+                ? 'rgba(0,0,0,0.75)'
+                : 'rgba(40,40,40,0.82)',
+            },
+          ]}
+        >
+          <CommentBubbleIcon size={24} color="#ffffff" />
         </Animated.View>
       </GestureDetector>
     </>
@@ -271,7 +317,6 @@ const styles = StyleSheet.create({
     width: CAPSULE_SIZE,
     height: CAPSULE_SIZE,
     borderRadius: CAPSULE_SIZE / 2,
-    backgroundColor: 'rgba(0,0,0,0.75)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999,
