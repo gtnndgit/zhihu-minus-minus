@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createArticle } from '@/api/zhihu';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { GlassNavigationButton } from '@/components/navigation/GlassNavigationButton';
 import {
   Text,
@@ -225,6 +226,7 @@ export default function PublishArticleScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      <RightEdgeBackBand />
     </View>
   );
 }

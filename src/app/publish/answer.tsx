@@ -6,6 +6,7 @@ import { ActivityIndicator, FlatList, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getInvitedQuestions, searchCreatorQuestions } from '@/api/zhihu';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { GlassNavigationButton } from '@/components/navigation/GlassNavigationButton';
 import { QueryErrorView } from '@/components/QueryErrorView';
 import { Text, useThemeColor, View } from '@/components/Themed';
@@ -286,6 +287,7 @@ export default function PublishAnswerScreen() {
           )}
         </View>
       )}
+      <RightEdgeBackBand />
     </View>
   );
 }

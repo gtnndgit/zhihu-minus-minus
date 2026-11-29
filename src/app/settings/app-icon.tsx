@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Text, useThemeColor } from '@/components/Themed';
 import { APP_ICON_OPTIONS } from '@/constants/appIcons';
 import {
@@ -171,6 +172,7 @@ export default function AppIconSettings() {
           </Text>
         ) : null}
       </ScrollView>
+      <RightEdgeBackBand />
     </RNView>
   );
 }

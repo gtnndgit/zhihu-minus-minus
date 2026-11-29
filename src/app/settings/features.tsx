@@ -3,6 +3,7 @@ import { Stack, useRouter } from 'expo-router';
 import { View as RNView, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Section, SettingItem, SettingOptions } from '@/components/SettingItem';
 import { Text, useThemeColor } from '@/components/Themed';
 import { ThemedSwitch } from '@/components/ThemedSwitch';
@@ -103,6 +104,7 @@ export default function FeatureSettings() {
           </SettingItem>
         </Section>
       </ScrollView>
+      <RightEdgeBackBand />
     </RNView>
   );
 }

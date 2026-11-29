@@ -12,6 +12,7 @@ import {
   updateCollection,
 } from '@/api/zhihu';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { CollectionEditorForm } from '@/components/CollectionEditorForm';
 import { MoreActionsButton } from '@/components/MoreActionsButton';
 import { ActionSheet } from '@/components/overlays/ActionSheet';
@@ -332,6 +333,7 @@ export default function MyCollectionsScreen() {
             : []
         }
       />
+      <RightEdgeBackBand />
     </View>
   );
 }

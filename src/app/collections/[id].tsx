@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { getCollection, getCollectionDetail } from '@/api/zhihu';
 import { CreationCard } from '@/components/CreationCard';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { QueryErrorView } from '@/components/QueryErrorView';
 import { Text, useThemeColor, View } from '@/components/Themed';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -136,6 +137,7 @@ export default function CollectionDetailScreen() {
           ) : null
         }
       />
+      <RightEdgeBackBand />
     </View>
   );
 }

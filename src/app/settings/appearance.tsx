@@ -18,6 +18,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Section, SettingItem, SettingOptions } from '@/components/SettingItem';
 import { NavigationInteractionSettings } from '@/components/settings/NavigationInteractionSettings';
 import { Text, useThemeColor, View } from '@/components/Themed';
@@ -1032,6 +1033,7 @@ function ColorPickerSection({
           onComplete={(v: number) => applyHslComplete({ ...hsl, l: v })}
         />
       </RNView>
+      <RightEdgeBackBand />
     </RNView>
   );
 }
