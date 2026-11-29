@@ -12,7 +12,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { CommentBubbleIcon } from '@/components/CommentBubbleIcon';
-import { Text } from '@/components/Themed';
+import * as SecureStore from 'expo-secure-store';
+import { Text, View } from '@/components/Themed';
 
 // 自用改造：悬浮评论胶囊（阅读页）。
 // 常态：短按进评论区、按住拖动（松手吸附最近边缘）、长按 0.5s 进管理态。
