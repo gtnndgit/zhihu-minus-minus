@@ -18,6 +18,7 @@ import {
   SettingItem,
   settingsChipStyles as s,
 } from '@/components/SettingItem';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Text, useThemeColor } from '@/components/Themed';
 import { ThemedSwitch } from '@/components/ThemedSwitch';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -561,6 +562,7 @@ export default function FilterSettings() {
           </RNView>
         </Section>
       </ScrollView>
+      <RightEdgeBackBand />
     </RNView>
   );
 }
