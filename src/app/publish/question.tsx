@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createQuestion } from '@/api/zhihu';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { GlassNavigationButton } from '@/components/navigation/GlassNavigationButton';
 import {
   Text,
@@ -196,6 +197,7 @@ export default function PublishQuestionScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      <RightEdgeBackBand />
     </View>
   );
 }

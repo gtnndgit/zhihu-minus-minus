@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Text, useThemeColor } from '@/components/Themed';
 import { copyToClipboard } from '@/utils/clipboard';
 import {
@@ -168,6 +169,7 @@ export default function DiagnosticLogsScreen() {
           )}
         </View>
       </ScrollView>
+      <RightEdgeBackBand />
     </View>
   );
 }

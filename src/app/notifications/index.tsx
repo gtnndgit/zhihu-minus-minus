@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { getNotifications, markAllNotificationsRead } from '@/api/zhihu';
 import { ActionIcon, type ActionIconName } from '@/components/ActionIcon';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { BouncyButton } from '@/components/BouncyButton';
 import { QueryErrorView } from '@/components/QueryErrorView';
 import { StableAvatar } from '@/components/StableAvatar';
@@ -314,6 +315,7 @@ export default function NotificationScreen() {
           ) : null
         }
       />
+      <RightEdgeBackBand />
     </View>
   );
 }
