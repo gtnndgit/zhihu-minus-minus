@@ -1,5 +1,5 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons/Ionicons';
+import * as SecureStore from 'expo-secure-store';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, StyleSheet } from 'react-native';
@@ -241,7 +241,7 @@ export function FloatingCommentPill({
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(POSITION_KEY);
+        const raw = await SecureStore.getItemAsync(POSITION_KEY);
         if (!raw) return;
         const saved = JSON.parse(raw) as { side: PillSide; y: number };
         if (saved.side === 'left' || saved.side === 'right') {
@@ -264,7 +264,7 @@ export function FloatingCommentPill({
 
   const persist = useCallback(async (nextSide: PillSide, y: number) => {
     try {
-      await AsyncStorage.setItem(
+      await SecureStore.setItemAsync(
         POSITION_KEY,
         JSON.stringify({ side: nextSide, y }),
       );
