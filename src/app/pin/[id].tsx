@@ -29,6 +29,7 @@ import { MoreActionsButton } from '@/components/MoreActionsButton';
 import { PinPollCard } from '@/components/PinPollCard';
 import { QueryErrorView } from '@/components/QueryErrorView';
 import { ReadingProgressNotice } from '@/components/ReadingProgressNotice';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { SegmentedVoteCapsule } from '@/components/SegmentedVoteCapsule';
 import { ShareMenu } from '@/components/ShareMenu';
 import { RetainedAvatar } from '@/components/StableAvatar';
@@ -439,6 +440,7 @@ export default function PinDetailScreen() {
           }
         />
       ) : null}
+      <RightEdgeBackBand />
     </View>
   );
 }
