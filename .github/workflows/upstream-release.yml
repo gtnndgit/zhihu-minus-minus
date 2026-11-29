@@ -1,0 +1,113 @@
+# 上游发版自动跟进（自用）：
+# 每天检查上游 huamurui/zhihu-minus-minus 的最新 Release——
+# 出现本仓库没有的 tag 时：自动 rebase 自用分支到上游最新 main，
+# 触发 iOS 构建，等待产物后把 IPA 发布到本仓库的 Releases（同名 tag）。
+# GitHub 会在仓库 60 天无活动后停用定时任务：届时到 Actions 页面手动启用一次。
+name: Upstream release sync & publish (self-use)
+
+on:
+  schedule:
+    - cron: '30 2 * * *' # UTC 02:30 = 北京时间 10:30（在 auto-sync 之后，保证分支已同步）
+  workflow_dispatch:
+
+permissions:
+  contents: write # rebase 推送 + 创建 Release
+  actions: write # 触发并读取 iOS 构建工作流
+
+concurrency:
+  group: upstream-release
+  cancel-in-progress: false
+
+jobs:
+  check-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: huamurui/zhihu-minus-minus
+      BRANCH: no-segment-menu-edge-back
+
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+
+      - name: Fetch upstream and tags
+        run: |
+          git remote add upstream https://github.com/${UPSTREAM}.git
+          git fetch upstream main --tags
+
+      - name: Determine upstream latest release tag
+        id: upstream
+        run: |
+          UP_TAG=$(gh api "repos/${UPSTREAM}/releases/latest" --jq '.tag_name')
+          echo "upstream latest release: ${UP_TAG}"
+          echo "tag=${UP_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already published here
+        id: check
+        run: |
+          if gh release view "${{ steps.upstream.outputs.tag }}" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            echo "本仓库已发布过 ${{ steps.upstream.outputs.tag }}，跳过。"
+          else
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "上游新版本 ${{ steps.upstream.outputs.tag }} 待跟进。"
+          fi
+
+      - name: Rebase feature branch onto upstream/main
+        if: steps.check.outputs.published == 'true'
+        run: |
+          git config user.name "gtnndgit"
+          git config user.email "gtnndgit@users.noreply.github.com"
+          git rebase upstream/main
+          git push --force-with-lease origin "$BRANCH"
+
+      - name: Trigger iOS build
+        if: steps.check.outputs.published == 'true'
+        run: |
+          sleep 5
+          gh workflow run ios-self-build.yml --ref "$BRANCH"
+
+      - name: Wait for iOS build to finish
+        if: steps.check.outputs.published == 'true'
+        run: |
+          sleep 20
+          STATUS=""
+          for i in $(seq 1 90); do
+            STATUS=$(gh run list --workflow=ios-self-build.yml --branch "$BRANCH" \
+              --event workflow_dispatch --limit 1 --json status,conclusion \
+              --jq '.[0] | .status + "|" + (.conclusion // "")')
+            echo "wait$i: $STATUS"
+            case "$STATUS" in
+              completed\|*) break ;;
+            esac
+            sleep 60
+          done
+          if [[ "$STATUS" != "completed|success" ]]; then
+            echo "::error::iOS 构建未成功（$STATUS），Release 发布中止。"
+            exit 1
+          fi
+
+      - name: Download built IPA
+        id: download
+        if: steps.check.outputs.published == 'true'
+        run: |
+          RUN_ID=$(gh run list --workflow=ios-self-build.yml --branch "$BRANCH" \
+            --event workflow_dispatch --limit 1 --json databaseId \
+            --jq '.[0].databaseId')
+          gh run download "$RUN_ID" -n ios-unsigned-ipa -D dist
+          IPA_PATH=$(find dist -name '*.ipa' | head -n 1)
+          echo "ipa=${IPA_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Create release with IPA
+        if: steps.check.outputs.published == 'true'
+        run: |
+          TAG="${{ steps.upstream.outputs.tag }}"
+          gh release create "$TAG" "${{ steps.download.outputs.ipa }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "${TAG} 自用版（含右缘返回/悬浮胶囊定制）" \
+            --notes "上游 ${UPSTREAM} ${TAG} 自动同步构建，包含本 Fork 的自用定制：22 页右缘返回、我的页双边缘回首页、通知页中滑切标签、悬浮评论胶囊。
+          IPA 为未签名版本：TrollStore 直接安装，或 AltStore/SideStore 用 Apple ID 签名（自用适配 iOS 16.5）。"

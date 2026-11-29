@@ -79,6 +79,10 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
   const startY = useSharedValue(0);
   const opacity = useSharedValue(0.6);
   const menuOpenV = useSharedValue(0);
+  // 长按手势自身是否已激活（UI 线程同步置位，无 runOnJS 时延）
+  const hasActivatedV = useSharedValue(0);
+  const touchStartX = useSharedValue(0);
+  const touchStartY = useSharedValue(0);
 
   // persist 的 SecureStore 水合是异步的：store 位置就绪后同步一次
   // （仅当用户本次会话尚未拖动过，避免覆盖正在进行的交互）
@@ -244,27 +248,40 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
     () =>
       Gesture.LongPress()
         .minDuration(300)
-        .maxDistance(10000) // 显式覆盖平台原生默认值：不设置时 allowableMovement
-        // 是 UIKit 的默认 10pt（RNLongPressHandler.m 只在 config 里显式传入
-        // maxDist 时才赋值 recognizer.allowableMovement），手指一动就会超过
-        // 10pt 导致长按失败 → onFinalize → 环收起（真机已复现）。
-        // 10000 远超屏幕尺寸，等效于"取消移动距离限制"。
         .shouldCancelWhenOutside(false) // 关闭默认的"手指移出胶囊视图范围即取消"：
-        // 图标环半径 90px，拖选必然超出胶囊本体（48×48）的边界，不关这一项
-        // 手指一出界长按就被判定取消 → onFinalize → 环立刻收起（真机已复现）。
-        // 「长按 vs 快速拖动」的区分已由 panGesture 的 minDistance(6) 抢先
-        // 激活完成，无需此处兜底。
+        // 拖选必然超出胶囊本体（48×48）的边界，开着它手指一出界长按就取消。
+        // 不用 maxDistance 做"激活前区分拖动意图"：它激活前后全程生效，
+        // 无法同时满足"激活前需要小阈值判拖动"和"激活后需要无限制滑选"
+        // ——改用 onTouchesMove 里的手动状态控制分别处理两个阶段。
+        .onTouchesDown((e) => {
+          hasActivatedV.value = 0;
+          const touch = e.allTouches[0];
+          if (touch) {
+            touchStartX.value = touch.absoluteX;
+            touchStartY.value = touch.absoluteY;
+          }
+        })
         .onStart((e) => {
+          hasActivatedV.value = 1; // UI 线程同步置位，无 runOnJS 时延
           runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
           runOnJS(openRing)(e.absoluteX, e.absoluteY);
         })
-        .onTouchesMove((e) => {
-          // 长按激活后，手指持续滑动的原始触摸事件直接驱动图标选中判断。
-          // 不依赖 panGesture：Exclusive 组合里长按激活后 Pan 已出局，
-          // 同一次触摸内不会再触发（架构修复）。
-          if (menuOpenV.value !== 1) return;
+        .onTouchesMove((e, stateManager) => {
           const touch = e.changedTouches[0] ?? e.allTouches[0];
           if (!touch) return;
+          if (hasActivatedV.value !== 1) {
+            // 阶段一：长按尚未激活。位移超过阈值 → 判定为拖动意图，
+            // 主动让长按失败，把触摸交还给 panGesture 接管拖动
+            const dx = touch.absoluteX - touchStartX.value;
+            const dy = touch.absoluteY - touchStartY.value;
+            if (Math.hypot(dx, dy) > 15) {
+              stateManager.fail();
+            }
+            return;
+          }
+          // 阶段二：长按已激活（图标环展开），不做任何距离判断，
+          // 自由滑动驱动图标选中判断
+          if (menuOpenV.value !== 1) return;
           runOnJS(updateActiveIcon)(touch.absoluteX, touch.absoluteY);
         })
         .onEnd(() => {
@@ -274,12 +291,22 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
           }
         })
         .onFinalize(() => {
+          hasActivatedV.value = 0;
           // 兜底：长按被意外取消（被系统手势打断等）也要收环，避免卡在展开态
           if (menuOpenV.value === 1) {
             runOnJS(closeRing)();
           }
         }),
-    [menuOpenV, openRing, updateActiveIcon, commitSelection, closeRing],
+    [
+      menuOpenV,
+      openRing,
+      updateActiveIcon,
+      commitSelection,
+      closeRing,
+      hasActivatedV,
+      touchStartX,
+      touchStartY,
+    ],
   );
   // 手指原地上抬（未拖选）→ 环粘滞保持，等点按图标或空白
 

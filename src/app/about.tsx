@@ -20,7 +20,7 @@ import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Text, useThemeColor } from '@/components/Themed';
 import { getUpdateInfo, type UpdateInfo } from '@/components/UpdateChecker';
 
-const REPOSITORY_URL = 'https://github.com/huamurui/zhihu-minus-minus';
+const REPOSITORY_URL = 'https://github.com/gtnndgit/zhihu-minus-minus';
 
 interface AboutLinkProps {
   icon: React.ComponentProps<typeof Ionicons>['name'];
