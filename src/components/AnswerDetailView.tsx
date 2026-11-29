@@ -1,5 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useNavigation, useRouter } from 'expo-router';
 import React, { useRef } from 'react';
 import {
@@ -22,6 +27,7 @@ import {
   type AnswerDetail,
   deleteAnswer,
   getContentCollectionMetadata,
+  voteContent,
 } from '@/api/zhihu';
 import { getAllContentCollectionStatus } from '@/api/zhihu/collection';
 import { followMember, unfollowMember } from '@/api/zhihu/member';
@@ -59,6 +65,8 @@ import {
   ZhihuContent,
 } from '@/features/rich-content';
 import { useAnswerDetailQuery } from '@/hooks/useAnswerDetailQuery';
+import { useCollectionAction } from '@/hooks/useCollectionAction';
+import { useContentActions } from '@/hooks/useContentActions';
 import {
   type AnswerReadSession,
   useAnswerDetailRead,
@@ -75,6 +83,12 @@ import { useCollectionStore } from '@/store/useCollectionStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { getAnswerEndorsementsKey } from '@/utils/answerEndorsements';
 import { formatDate } from '@/utils/date';
+import { showToast } from '@/utils/toast';
+import { updateContentInteractionCaches } from '@/utils/contentCache';
+import {
+  useFloatingCapsule,
+  type FloatingCapsuleHandlers,
+} from '@/features/floating-capsule/FloatingCommentCapsule';
 import { getZhihuErrorMessage, getZhihuErrorStatus } from '@/utils/zhihuError';
 
 export interface AnswerEndorsementSource {
@@ -490,6 +504,100 @@ export const AnswerDetailView = ({
       setCollectedStatus(id, activeCollected);
     }
   }, [collectionStatus, id, isFetchedAfterMount, setCollectedStatus]);
+
+  // ===== 悬浮评论胶囊接线（自用改造，v2：ActionSheetIOS 原生菜单，无滚动联动）=====
+  const queryClient = useQueryClient();
+  const { toggleCollect } = useCollectionAction();
+  const shareData = answer
+    ? {
+        id: answer.id,
+        title: answer.question?.title,
+        author: answer.author?.name,
+        authorHeadline: answer.author?.headline,
+        questionId: answer.question?.id || questionId,
+        isCollected: activeCollected,
+      }
+    : null;
+  const { actions: moreActions } = useContentActions({
+    type: 'answer',
+    data: shareData,
+    enabled: true,
+  });
+  const findMoreAction = React.useCallback(
+    (key: string) => moreActions.find((action) => action.key === key)?.onPress,
+    [moreActions],
+  );
+
+  // 与底部赞同胶囊同一投票通路与缓存更新
+  const handlePillVote = React.useCallback(
+    async (voteType: 'up' | 'down' | 'neutral') => {
+      if (!answer) return;
+      try {
+        const result = await voteContent(
+          String(answer.id),
+          'answers',
+          voteType,
+        );
+        updateContentInteractionCaches(queryClient, {
+          type: 'answers',
+          id: String(answer.id),
+          voted: result.voted,
+          voteCount: result.voteCount ?? undefined,
+        });
+        showToast(
+          result.voted === 1
+            ? '已赞同'
+            : result.voted === -1
+              ? '已反对'
+              : '已取消',
+        );
+      } catch {
+        showToast('操作失败，请重试');
+      }
+    },
+    [answer, queryClient],
+  );
+
+  const voting =
+    answer?.relationship?.voting ??
+    (answer?.reaction?.relation?.vote === 'UP' ? 1 : 0);
+
+  // 引用稳定性由 useMemo 保证：胶囊的 update effect 只在真变化时触发
+  const capsuleHandlers = React.useMemo<FloatingCapsuleHandlers>(
+    () => ({
+      onOpenComments: (answerId: string) =>
+        router.push(`/comments/${answerId}?type=answer`),
+      onUpvote: () => void handlePillVote(voting === 1 ? 'neutral' : 'up'),
+      onDownvote: () => void handlePillVote(voting === -1 ? 'neutral' : 'down'),
+      onFavorite: () =>
+        void toggleCollect(
+          String(answer?.id ?? id),
+          'answer',
+          activeCollected === true,
+        ),
+      onExport: () => void findMoreAction('export-content')?.(),
+      onSystemShare: () => void findMoreAction('system-share')?.(),
+      onShareTitleAndLink: () => void findMoreAction('share-information')?.(),
+      onCopyLink: () => void findMoreAction('copy-link')?.(),
+      onCopyMarkdown: () => void findMoreAction('copy-markdown')?.(),
+    }),
+    [
+      router,
+      voting,
+      activeCollected,
+      answer,
+      id,
+      handlePillVote,
+      toggleCollect,
+      findMoreAction,
+    ],
+  );
+
+  useFloatingCapsule(
+    answer ? String(answer.id ?? id) : '',
+    capsuleHandlers,
+    isFocused && !!answer,
+  );
 
   const { gesture: doubleTapVote, isDoubleTapEnabled } = useDoubleTapAction({
     id,
