@@ -244,11 +244,14 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
     () =>
       Gesture.LongPress()
         .minDuration(300)
+        .maxDistance(10000) // 显式覆盖平台原生默认值：不设置时 allowableMovement
+        // 是 UIKit 的默认 10pt（RNLongPressHandler.m 只在 config 里显式传入
+        // maxDist 时才赋值 recognizer.allowableMovement），手指一动就会超过
+        // 10pt 导致长按失败 → onFinalize → 环收起（真机已复现）。
+        // 10000 远超屏幕尺寸，等效于"取消移动距离限制"。
         .shouldCancelWhenOutside(false) // 关闭默认的"手指移出胶囊视图范围即取消"：
         // 图标环半径 90px，拖选必然超出胶囊本体（48×48）的边界，不关这一项
         // 手指一出界长按就被判定取消 → onFinalize → 环立刻收起（真机已复现）。
-        // 不设 maxDistance：它在 RNGH 里同样是全程生效的约束（激活后手指移动
-        // 超限会让长按失败 → onFinalize → 环被收起），与拖选交互直接冲突。
         // 「长按 vs 快速拖动」的区分已由 panGesture 的 minDistance(6) 抢先
         // 激活完成，无需此处兜底。
         .onStart((e) => {
