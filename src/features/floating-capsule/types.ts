@@ -5,26 +5,16 @@ export type FloatingCapsuleHandlers = {
   onUpvote: (answerId: string) => void;
   onDownvote: (answerId: string) => void;
   onFavorite: (answerId: string) => void;
-  onExport: (answerId: string) => void;
-  onSystemShare: (answerId: string) => void;
-  onShareTitleAndLink: (answerId: string) => void;
-  onCopyLink: (answerId: string) => void;
-  onCopyMarkdown: (answerId: string) => void;
+  /** 环上唯一的分享入口（系统分享） */
+  onShare: (answerId: string) => void;
+  /** 打开原有更多菜单（ShareMenu 弹层） */
+  onMore: (answerId: string) => void;
 };
 
-export type RingIconKey =
-  | 'upvote'
-  | 'downvote'
-  | 'favorite'
-  | 'export'
-  | 'systemShare'
-  | 'shareTitleAndLink'
-  | 'copyLink'
-  | 'copyMarkdown';
+export type RingIconKey = 'upvote' | 'downvote' | 'favorite' | 'share' | 'more';
 
 export type RingIcon = {
   key: RingIconKey;
-  label: string;
   /** 相对环心的偏移 */
   x: number;
   y: number;
@@ -34,44 +24,38 @@ export const RING_ICON_KEYS: RingIconKey[] = [
   'upvote',
   'downvote',
   'favorite',
-  'export',
-  'systemShare',
-  'shareTitleAndLink',
-  'copyLink',
-  'copyMarkdown',
+  'share',
+  'more',
 ];
 
 export const RING_ICON_META: Record<
   RingIconKey,
-  { label: string; icon: string; iconActive: string }
+  { accessibilityLabel: string; icon: string; iconActive: string }
 > = {
-  upvote: { label: '赞同', icon: 'thumbs-up-outline', iconActive: 'thumbs-up' },
+  upvote: {
+    accessibilityLabel: '赞同',
+    icon: 'thumbs-up-outline',
+    iconActive: 'thumbs-up',
+  },
   downvote: {
-    label: '反对',
+    accessibilityLabel: '反对',
     icon: 'thumbs-down-outline',
     iconActive: 'thumbs-down',
   },
   favorite: {
-    label: '收藏',
+    accessibilityLabel: '收藏',
     icon: 'bookmark-outline',
     iconActive: 'bookmark',
   },
-  export: { label: '导出', icon: 'download-outline', iconActive: 'download' },
-  systemShare: {
-    label: '分享',
+  share: {
+    accessibilityLabel: '分享',
     icon: 'share-outline',
     iconActive: 'share',
   },
-  shareTitleAndLink: {
-    label: '标题链接',
-    icon: 'document-text-outline',
-    iconActive: 'document-text',
-  },
-  copyLink: { label: '复制链接', icon: 'link-outline', iconActive: 'link' },
-  copyMarkdown: {
-    label: 'MD',
-    icon: 'logo-markdown',
-    iconActive: 'logo-markdown',
+  more: {
+    accessibilityLabel: '更多',
+    icon: 'ellipsis-horizontal-outline',
+    iconActive: 'ellipsis-horizontal',
   },
 };
 

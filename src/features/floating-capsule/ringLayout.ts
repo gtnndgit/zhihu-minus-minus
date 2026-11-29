@@ -3,15 +3,14 @@
 
 export type RingLayoutIcon = {
   key: string;
-  label: string;
   /** 相对环心的偏移 */
   x: number;
   y: number;
 };
 
 export const RING_RADIUS = 90;
-export const ICON_SIZE = 32;
-export const ICON_HIT_RADIUS = 48; // 命中判定半径，比图标视觉尺寸大一圈
+export const ICON_SIZE = 44;
+export const ICON_HIT_RADIUS = 58; // 命中判定半径，比图标视觉尺寸大一圈
 
 const SCREEN_MARGIN = 12;
 
@@ -20,7 +19,7 @@ export function getRingLayout(
   capsuleY: number,
   screenW: number,
   screenH: number,
-  entries: ReadonlyArray<{ key: string; label: string }>,
+  entries: ReadonlyArray<{ key: string }>,
 ): RingLayoutIcon[] {
   const nearRightEdge = capsuleX > screenW - RING_RADIUS - 40;
   const nearLeftEdge = capsuleX < RING_RADIUS + 40;
@@ -37,7 +36,6 @@ export function getRingLayout(
     const angleRad = (angleDeg * Math.PI) / 180;
     return {
       key: entry.key,
-      label: entry.label,
       x: clampValue(
         Math.cos(angleRad) * RING_RADIUS,
         -(screenW - SCREEN_MARGIN * 2),
