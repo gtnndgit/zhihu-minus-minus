@@ -1,10 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import {
-  skipToken,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigation, useRouter } from 'expo-router';
 import React, { useRef } from 'react';
 import {
@@ -27,7 +22,6 @@ import {
   type AnswerDetail,
   deleteAnswer,
   getContentCollectionMetadata,
-  voteContent,
 } from '@/api/zhihu';
 import { getAllContentCollectionStatus } from '@/api/zhihu/collection';
 import { followMember, unfollowMember } from '@/api/zhihu/member';
@@ -42,7 +36,6 @@ import {
   getContentActionBarBottom,
 } from '@/components/ContentActionBar';
 import { ContentActionButton } from '@/components/ContentActionButton';
-import { FloatingCommentPill } from '@/components/FloatingCommentPill';
 import { ContentRelationshipNotice } from '@/components/ContentRelationshipNotice';
 import { useDetailNavigationHeight } from '@/components/DetailNavigationHeader';
 import { FollowButton } from '@/components/FollowButton';
@@ -66,8 +59,6 @@ import {
   ZhihuContent,
 } from '@/features/rich-content';
 import { useAnswerDetailQuery } from '@/hooks/useAnswerDetailQuery';
-import { useCollectionAction } from '@/hooks/useCollectionAction';
-import { useContentActions } from '@/hooks/useContentActions';
 import {
   type AnswerReadSession,
   useAnswerDetailRead,
@@ -84,8 +75,6 @@ import { useCollectionStore } from '@/store/useCollectionStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { getAnswerEndorsementsKey } from '@/utils/answerEndorsements';
 import { formatDate } from '@/utils/date';
-import { showToast } from '@/utils/toast';
-import { updateContentInteractionCaches } from '@/utils/contentCache';
 import { getZhihuErrorMessage, getZhihuErrorStatus } from '@/utils/zhihuError';
 
 export interface AnswerEndorsementSource {
@@ -274,16 +263,12 @@ export const AnswerDetailView = ({
     readSession,
   );
 
-  // 悬浮胶囊的滚动信号：滚动中触发隐身态（自用改造）。
-  const pillScrolling = useSharedValue(0);
-
   const updateHeader = React.useCallback(
     (offset: number, scrolling: boolean) => {
       'worklet';
       const maxScroll =
         nativeScrollRange.value ??
         getMaxScroll(contentHeight.value, viewportHeight.value);
-      pillScrolling.value = scrolling ? 1 : 0;
       onHeaderScroll?.(id, offset, collapseOffset.value, maxScroll, scrolling);
     },
     [
@@ -293,7 +278,6 @@ export const AnswerDetailView = ({
       nativeScrollRange,
       contentHeight,
       viewportHeight,
-      pillScrolling,
     ],
   );
   const syncHeaderLayout = React.useCallback(
@@ -506,103 +490,6 @@ export const AnswerDetailView = ({
       setCollectedStatus(id, activeCollected);
     }
   }, [collectionStatus, id, isFetchedAfterMount, setCollectedStatus]);
-
-  // ===== 悬浮评论胶囊接线（自用改造）=====
-  const queryClient = useQueryClient();
-  const { toggleCollect } = useCollectionAction();
-  const shareData = answer
-    ? {
-        id: answer.id,
-        title: answer.question?.title,
-        author: answer.author?.name,
-        authorHeadline: answer.author?.headline,
-        questionId: answer.question?.id || questionId,
-        isCollected: activeCollected,
-      }
-    : null;
-  const { actions: moreActions } = useContentActions({
-    type: 'answer',
-    data: shareData,
-    enabled: true,
-  });
-
-  // 胶囊的赞/反对：与底部赞同胶囊走同一投票通路与缓存更新
-  const handlePillVote = React.useCallback(
-    async (voteType: 'up' | 'down' | 'neutral') => {
-      if (!answer) return;
-      try {
-        const result = await voteContent(
-          String(answer.id),
-          'answers',
-          voteType,
-        );
-        updateContentInteractionCaches(queryClient, {
-          type: 'answers',
-          id: String(answer.id),
-          voted: result.voted,
-          voteCount: result.voteCount ?? undefined,
-        });
-        showToast(
-          result.voted === 1 ? '已赞同' : result.voted === -1 ? '已反对' : '已取消',
-        );
-      } catch {
-        showToast('操作失败，请重试');
-      }
-    },
-    [answer, queryClient],
-  );
-
-  const voting =
-    answer?.relationship?.voting ??
-    (answer?.reaction?.relation?.vote === 'UP' ? 1 : 0);
-
-  const pillActions = React.useMemo(
-    () => [
-      {
-        key: 'pill-upvote',
-        iconName: voting === 1 ? 'thumbs-up' : 'thumbs-up-outline',
-        label: '赞同',
-        active: voting === 1,
-        onPress: () => void handlePillVote(voting === 1 ? 'neutral' : 'up'),
-      },
-      {
-        key: 'pill-downvote',
-        iconName: voting === -1 ? 'thumbs-down' : 'thumbs-down-outline',
-        label: '反对',
-        active: voting === -1,
-        onPress: () => void handlePillVote(voting === -1 ? 'neutral' : 'down'),
-      },
-      {
-        key: 'pill-collect',
-        iconName: activeCollected ? 'bookmark' : 'bookmark-outline',
-        label: activeCollected ? '取消收藏' : '收藏',
-        active: activeCollected === true,
-        onPress: () =>
-          void toggleCollect(
-            String(answer?.id ?? id),
-            'answer',
-            activeCollected === true,
-          ),
-      },
-      ...moreActions
-        .filter((action) => action.key !== 'collection')
-        .map((action) => ({
-          key: action.key,
-          iconName: String(action.icon),
-          label: action.label,
-          onPress: action.onPress,
-        })),
-    ],
-    [
-      voting,
-      activeCollected,
-      answer,
-      id,
-      handlePillVote,
-      toggleCollect,
-      moreActions,
-    ],
-  );
 
   const { gesture: doubleTapVote, isDoubleTapEnabled } = useDoubleTapAction({
     id,
@@ -963,21 +850,24 @@ export const AnswerDetailView = ({
         }
       />
 
-      {isFocused && answer ? (
-        <FloatingCommentPill
-          answerId={String(answer.id ?? id)}
-          scrollingV={pillScrolling}
-          actions={pillActions}
-        />
-      ) : null}
-
       <ShareMenu
         visible={isFocused && menuVisible}
         onClose={() => {
           setMenuVisible(false);
         }}
         type="answer"
-        data={shareData}
+        data={
+          answer
+            ? {
+                id: answer.id,
+                title: answer.question?.title,
+                author: answer.author?.name,
+                authorHeadline: answer.author?.headline,
+                questionId: answer.question?.id || questionId,
+                isCollected: activeCollected,
+              }
+            : null
+        }
         additionalOptions={[
           ...(answer?.relationship?.is_author
             ? [
