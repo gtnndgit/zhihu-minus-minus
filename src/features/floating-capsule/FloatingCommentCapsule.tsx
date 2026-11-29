@@ -188,10 +188,31 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
 
   const longPressGesture = Gesture.LongPress()
     .minDuration(300)
-    .maxDistance(15) // 超出容差 → 长按失败，Pan 接管（拖选或拖动）
+    .maxDistance(15) // 仅约束"激活前"的位移容差；长按成立后手指再怎么移动都不会被它打断
     .onStart((e) => {
       runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
       runOnJS(openRing)(e.absoluteX, e.absoluteY);
+    })
+    .onTouchesMove((e) => {
+      // 长按激活后，手指持续滑动的原始触摸事件直接驱动图标选中判断。
+      // 不依赖 panGesture：Exclusive 组合里长按激活后 Pan 已出局，
+      // 同一次触摸内不会再触发（架构修复）。
+      if (menuOpenV.value !== 1) return;
+      const touch = e.changedTouches[0] ?? e.allTouches[0];
+      if (!touch) return;
+      runOnJS(updateActiveIcon)(touch.absoluteX, touch.absoluteY);
+    })
+    .onEnd(() => {
+      // 手指在长按这次触摸里抬起 → 执行当前高亮的图标
+      if (menuOpenV.value === 1) {
+        runOnJS(commitSelection)();
+      }
+    })
+    .onFinalize(() => {
+      // 兜底：长按被意外取消（被系统手势打断等）也要收环，避免卡在展开态
+      if (menuOpenV.value === 1) {
+        runOnJS(closeRing)();
+      }
     });
   // 手指原地上抬（未拖选）→ 环粘滞保持，等点按图标或空白
 
