@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BouncyButton } from '@/components/BouncyButton';
 import { MarkdownText } from '@/components/MarkdownText';
 import { AppDialog } from '@/components/overlays/AppDialog';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Text, useThemeColor } from '@/components/Themed';
 import { getUpdateInfo, type UpdateInfo } from '@/components/UpdateChecker';
 
@@ -215,6 +216,7 @@ export default function AboutScreen() {
           </ScrollView>
         </AppDialog>
       ) : null}
+      <RightEdgeBackBand />
     </RNView>
   );
 }
