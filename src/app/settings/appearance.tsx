@@ -615,6 +615,7 @@ export default function AppearanceSettings() {
 
         <NavigationInteractionSettings />
       </ScrollView>
+      <RightEdgeBackBand />
     </RNView>
   );
 }
@@ -1033,7 +1034,6 @@ function ColorPickerSection({
           onComplete={(v: number) => applyHslComplete({ ...hsl, l: v })}
         />
       </RNView>
-      <RightEdgeBackBand />
     </RNView>
   );
 }
