@@ -85,10 +85,8 @@ import { getAnswerEndorsementsKey } from '@/utils/answerEndorsements';
 import { formatDate } from '@/utils/date';
 import { showToast } from '@/utils/toast';
 import { updateContentInteractionCaches } from '@/utils/contentCache';
-import {
-  useFloatingCapsule,
-  type FloatingCapsuleHandlers,
-} from '@/features/floating-capsule/FloatingCommentCapsule';
+import { FloatingCommentCapsule } from '@/features/floating-capsule/FloatingCommentCapsule';
+import type { FloatingCapsuleHandlers } from '@/features/floating-capsule/types';
 import { getZhihuErrorMessage, getZhihuErrorStatus } from '@/utils/zhihuError';
 
 export interface AnswerEndorsementSource {
@@ -593,11 +591,6 @@ export const AnswerDetailView = ({
     ],
   );
 
-  useFloatingCapsule(
-    answer ? String(answer.id ?? id) : '',
-    capsuleHandlers,
-    isFocused && !!answer,
-  );
 
   const { gesture: doubleTapVote, isDoubleTapEnabled } = useDoubleTapAction({
     id,
@@ -957,6 +950,15 @@ export const AnswerDetailView = ({
           </View>
         }
       />
+
+      {isFocused && answer ? (
+        <FloatingCommentCapsule
+          answerId={String(answer.id ?? id)}
+          voted={voting}
+          collected={activeCollected === true}
+          {...capsuleHandlers}
+        />
+      ) : null}
 
       <ShareMenu
         visible={isFocused && menuVisible}
