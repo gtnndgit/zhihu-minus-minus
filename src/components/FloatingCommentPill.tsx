@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useWindowDimensions, StyleSheet } from 'react-native';
+import { Alert, useWindowDimensions, StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -181,6 +181,24 @@ function ManagedIcon({
       </Animated.Text>
     </Animated.View>
   );
+}
+
+class ManageStateErrorBoundary extends React.Component<
+  { children: React.ReactNode; onError: (message: string) => void },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    this.props.onError(
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    );
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 export function FloatingCommentPill({
@@ -439,7 +457,7 @@ export function FloatingCommentPill({
     [angles, actions.length, executeAction, markTouch, persist, side],
   );
 
-  const editTapOutside = useMemo(
+  const makeExitTap = useCallback(
     () =>
       Gesture.Tap()
         .runOnJS(true)
@@ -448,6 +466,9 @@ export function FloatingCommentPill({
         }),
     [exitManage],
   );
+  // RNGH 不允许同一手势实例挂到两个 GestureDetector 上，因此逐处创建。
+  const editTapOutsideCatch = useMemo(() => makeExitTap(), [makeExitTap]);
+  const editTapOutsidePill = useMemo(() => makeExitTap(), [makeExitTap]);
 
   // ===== 动画样式 =====
   const pillStyle = useAnimatedStyle(() => {
@@ -527,14 +548,22 @@ export function FloatingCommentPill({
   return (
     <>
       {manage ? (
-        <GestureDetector gesture={editTapOutside}>
-          <Animated.View style={[catchLayerStyle, styles.catchLayer]} />
-        </GestureDetector>
+        <ManageStateErrorBoundary
+          onError={(message) => {
+            setManage(false);
+            // 调试：展示未脱敏的原始错误，便于精确定位（正式版可移除）。
+            Alert.alert('胶囊管理态错误（调试信息）', message);
+          }}
+        >
+          <GestureDetector gesture={editTapOutsideCatch}>
+            <Animated.View style={[catchLayerStyle, styles.catchLayer]} />
+          </GestureDetector>
+          {iconNodes}
+        </ManageStateErrorBoundary>
       ) : null}
-      {manage ? iconNodes : null}
       <GestureDetector gesture={manage ? editPan : normalGesture}>
         <Animated.View style={pillStyle}>
-          <GestureDetector gesture={manage ? editTapOutside : tap}>
+          <GestureDetector gesture={manage ? editTapOutsidePill : tap}>
             <View style={styles.pillFace}>
               <CommentBubbleIcon size={22} />
             </View>
