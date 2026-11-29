@@ -19,6 +19,7 @@ import {
 } from '@/api/zhihu';
 import { BouncyButton } from '@/components/BouncyButton';
 import { QueryErrorView } from '@/components/QueryErrorView';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { Text, useThemeColor, View } from '@/components/Themed';
 import { UserCard } from '@/components/UserCard';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -491,6 +492,7 @@ export default function FollowingScreen() {
           );
         })}
       </PagerView>
+      <RightEdgeBackBand />
     </View>
   );
 }

@@ -45,6 +45,7 @@ import { FollowButton } from '@/components/FollowButton';
 import { LikeButton } from '@/components/LikeButton';
 import { MoreActionsButton } from '@/components/MoreActionsButton';
 import { QueryErrorView } from '@/components/QueryErrorView';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import {
   QUESTION_DETAIL_TEXT_STYLE,
   QuestionDetailContent,
@@ -873,6 +874,7 @@ export default function QuestionDetail() {
       </View>
 
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+      <RightEdgeBackBand />
     </View>
   );
 }

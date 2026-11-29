@@ -61,6 +61,7 @@ import {
   type ProfileTabKey,
 } from '@/components/profile/profileTabs';
 import { QueryErrorView } from '@/components/QueryErrorView';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { StableAvatar } from '@/components/StableAvatar';
 import { Text, useThemeColor, View } from '@/components/Themed';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -1440,6 +1441,7 @@ function UserProfileScreen({ params }: { params: ProfileRouteParams }) {
           />
         </NativeView>
       </NativeView>
+      <RightEdgeBackBand />
     </NativeView>
   );
 }

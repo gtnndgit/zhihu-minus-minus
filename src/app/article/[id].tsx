@@ -45,6 +45,7 @@ import { MoreActionsButton } from '@/components/MoreActionsButton';
 import { GlassNavigationButton } from '@/components/navigation/GlassNavigationButton';
 import { QueryErrorView } from '@/components/QueryErrorView';
 import { ReadingProgressNotice } from '@/components/ReadingProgressNotice';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { SegmentedVoteCapsule } from '@/components/SegmentedVoteCapsule';
 import { ShareMenu } from '@/components/ShareMenu';
 import { StableAvatar } from '@/components/StableAvatar';
@@ -720,6 +721,7 @@ export default function ArticleDetail() {
             : null
         }
       />
+      <RightEdgeBackBand />
     </View>
   );
 }
