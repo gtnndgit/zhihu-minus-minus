@@ -224,7 +224,10 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
 
   const longPressGesture = Gesture.LongPress()
     .minDuration(300)
-    .maxDistance(15) // 仅约束"激活前"的位移容差；长按成立后手指再怎么移动都不会被它打断
+    // 不设 maxDistance：它在 RNGH 里是全程生效的约束（激活后手指移动超限
+    // 会让长按失败 → onFinalize → 环被收起），与拖选交互直接冲突。
+    // 「长按 vs 快速拖动」的区分已由 panGesture 的 minDistance(6) 抢先
+    // 激活完成，无需此处兜底。
     .onStart((e) => {
       runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
       runOnJS(openRing)(e.absoluteX, e.absoluteY);
