@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BouncyButton } from '@/components/BouncyButton';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { GlassNavigationButton } from '@/components/navigation/GlassNavigationButton';
 import { QueryErrorView } from '@/components/QueryErrorView';
 import { Text, useRuntimeThemeColors, View } from '@/components/Themed';
@@ -210,6 +211,7 @@ function PinEditorScreen({ pinId }: { pinId?: string }) {
           </ScrollView>
         </KeyboardAvoidingView>
       )}
+      <RightEdgeBackBand />
     </View>
   );
 }
