@@ -54,8 +54,10 @@ interface FloatingCommentPillProps {
 
 type PillSide = 'left' | 'right';
 
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(Math.max(value, min), Math.max(min, max));
+const clamp = (value: number, min: number, max: number) => {
+  'worklet'; // 供 useAnimatedStyle（UI 线程）与手势回调（JS 线程）共用
+  return Math.min(Math.max(value, min), Math.max(min, max));
+};
 
 interface ManagedIconProps {
   action: FloatingPillAction;
