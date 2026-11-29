@@ -40,11 +40,8 @@ const KEY_TO_HANDLER: Record<
   upvote: 'onUpvote',
   downvote: 'onDownvote',
   favorite: 'onFavorite',
-  export: 'onExport',
-  systemShare: 'onSystemShare',
-  shareTitleAndLink: 'onShareTitleAndLink',
-  copyLink: 'onCopyLink',
-  copyMarkdown: 'onCopyMarkdown',
+  share: 'onShare',
+  more: 'onMore',
 };
 
 export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
@@ -55,11 +52,8 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
     onUpvote,
     onDownvote,
     onFavorite,
-    onExport,
-    onSystemShare,
-    onShareTitleAndLink,
-    onCopyLink,
-    onCopyMarkdown,
+    onShare,
+    onMore,
     voted = 0,
     collected = false,
   } = props;
@@ -111,10 +105,7 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
           cy,
           SCREEN_W,
           SCREEN_H,
-          RING_ICON_KEYS.map((key) => ({
-            key,
-            label: RING_ICON_META[key].label,
-          })),
+          RING_ICON_KEYS.map((key) => ({ key })),
         ),
       );
       setRingCenter({ x: cx, y: cy });
