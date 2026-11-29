@@ -183,84 +183,109 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
     if (key) executeRingKey(key);
   }, [closeRing, executeRingKey]);
 
-  const panGesture = Gesture.Pan()
-    .minDistance(6)
-    .onStart(() => {
-      startX.value = translateX.value;
-      startY.value = translateY.value;
-      opacity.value = 1;
-    })
-    .onUpdate((e) => {
-      if (menuOpenV.value === 1) {
-        // 管理态：移动用于在图标环上选择，胶囊本体不动
-        runOnJS(updateActiveIcon)(e.absoluteX, e.absoluteY);
-        return;
-      }
-      translateX.value = startX.value + e.translationX;
-      translateY.value = Math.min(
-        Math.max(startY.value + e.translationY, 60),
-        SCREEN_H - CAPSULE_SIZE - 80,
-      );
-    })
-    .onEnd((e) => {
-      if (menuOpenV.value === 1) {
-        runOnJS(commitSelection)();
-        return;
-      }
-      runOnJS(snapToEdge)(translateX.value, translateY.value);
-      opacity.value = withSpring(0.6);
-    });
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .minDistance(6)
+        .onStart(() => {
+          startX.value = translateX.value;
+          startY.value = translateY.value;
+          opacity.value = 1;
+        })
+        .onUpdate((e) => {
+          if (menuOpenV.value === 1) {
+            // 管理态：移动用于在图标环上选择，胶囊本体不动
+            runOnJS(updateActiveIcon)(e.absoluteX, e.absoluteY);
+            return;
+          }
+          translateX.value = startX.value + e.translationX;
+          translateY.value = Math.min(
+            Math.max(startY.value + e.translationY, 60),
+            SCREEN_H - CAPSULE_SIZE - 80,
+          );
+        })
+        .onEnd((e) => {
+          if (menuOpenV.value === 1) {
+            runOnJS(commitSelection)();
+            return;
+          }
+          runOnJS(snapToEdge)(translateX.value, translateY.value);
+          opacity.value = withSpring(0.6);
+        }),
+    [
+      startX,
+      startY,
+      opacity,
+      translateX,
+      translateY,
+      menuOpenV,
+      updateActiveIcon,
+      commitSelection,
+      snapToEdge,
+    ],
+  );
 
-  const tapGesture = Gesture.Tap()
-    .maxDuration(200)
-    .onEnd(() => {
-      runOnJS(Haptics.selectionAsync)();
-      if (menuOpenV.value === 1) {
-        runOnJS(closeRing)();
-        return;
-      }
-      runOnJS(onOpenComments)(answerId);
-    });
+  const tapGesture = useMemo(
+    () =>
+      Gesture.Tap()
+        .maxDuration(200)
+        .onEnd(() => {
+          runOnJS(Haptics.selectionAsync)();
+          if (menuOpenV.value === 1) {
+            runOnJS(closeRing)();
+            return;
+          }
+          runOnJS(onOpenComments)(answerId);
+        }),
+    [menuOpenV, closeRing, onOpenComments, answerId],
+  );
 
-  const longPressGesture = Gesture.LongPress()
-    .minDuration(300)
-    .shouldCancelWhenOutside(false) // 关闭默认的"手指移出胶囊视图范围即取消"：
-    // 图标环半径 90px，拖选必然超出胶囊本体（48×48）的边界，不关这一项
-    // 手指一出界长按就被判定取消 → onFinalize → 环立刻收起（真机已复现）。
-    // 不设 maxDistance：它在 RNGH 里同样是全程生效的约束（激活后手指移动
-    // 超限会让长按失败 → onFinalize → 环被收起），与拖选交互直接冲突。
-    // 「长按 vs 快速拖动」的区分已由 panGesture 的 minDistance(6) 抢先
-    // 激活完成，无需此处兜底。
-    .onStart((e) => {
-      runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
-      runOnJS(openRing)(e.absoluteX, e.absoluteY);
-    })
-    .onTouchesMove((e) => {
-      // 长按激活后，手指持续滑动的原始触摸事件直接驱动图标选中判断。
-      // 不依赖 panGesture：Exclusive 组合里长按激活后 Pan 已出局，
-      // 同一次触摸内不会再触发（架构修复）。
-      if (menuOpenV.value !== 1) return;
-      const touch = e.changedTouches[0] ?? e.allTouches[0];
-      if (!touch) return;
-      runOnJS(updateActiveIcon)(touch.absoluteX, touch.absoluteY);
-    })
-    .onEnd(() => {
-      // 手指在长按这次触摸里抬起 → 执行当前高亮的图标
-      if (menuOpenV.value === 1) {
-        runOnJS(commitSelection)();
-      }
-    })
-    .onFinalize(() => {
-      // 兜底：长按被意外取消（被系统手势打断等）也要收环，避免卡在展开态
-      if (menuOpenV.value === 1) {
-        runOnJS(closeRing)();
-      }
-    });
+  const longPressGesture = useMemo(
+    () =>
+      Gesture.LongPress()
+        .minDuration(300)
+        .shouldCancelWhenOutside(false) // 关闭默认的"手指移出胶囊视图范围即取消"：
+        // 图标环半径 90px，拖选必然超出胶囊本体（48×48）的边界，不关这一项
+        // 手指一出界长按就被判定取消 → onFinalize → 环立刻收起（真机已复现）。
+        // 不设 maxDistance：它在 RNGH 里同样是全程生效的约束（激活后手指移动
+        // 超限会让长按失败 → onFinalize → 环被收起），与拖选交互直接冲突。
+        // 「长按 vs 快速拖动」的区分已由 panGesture 的 minDistance(6) 抢先
+        // 激活完成，无需此处兜底。
+        .onStart((e) => {
+          runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Medium);
+          runOnJS(openRing)(e.absoluteX, e.absoluteY);
+        })
+        .onTouchesMove((e) => {
+          // 长按激活后，手指持续滑动的原始触摸事件直接驱动图标选中判断。
+          // 不依赖 panGesture：Exclusive 组合里长按激活后 Pan 已出局，
+          // 同一次触摸内不会再触发（架构修复）。
+          if (menuOpenV.value !== 1) return;
+          const touch = e.changedTouches[0] ?? e.allTouches[0];
+          if (!touch) return;
+          runOnJS(updateActiveIcon)(touch.absoluteX, touch.absoluteY);
+        })
+        .onEnd(() => {
+          // 手指在长按这次触摸里抬起 → 执行当前高亮的图标
+          if (menuOpenV.value === 1) {
+            runOnJS(commitSelection)();
+          }
+        })
+        .onFinalize(() => {
+          // 兜底：长按被意外取消（被系统手势打断等）也要收环，避免卡在展开态
+          if (menuOpenV.value === 1) {
+            runOnJS(closeRing)();
+          }
+        }),
+    [menuOpenV, openRing, updateActiveIcon, commitSelection, closeRing],
+  );
   // 手指原地上抬（未拖选）→ 环粘滞保持，等点按图标或空白
 
   // 三者互斥：长按先激活（开环）；手指继续移动超过容差 → 长按失败，
   // Pan 接管进入拖选；快速点按 → Tap。不会同时响应。
-  const composed = Gesture.Exclusive(longPressGesture, panGesture, tapGesture);
+  const composed = useMemo(
+    () => Gesture.Exclusive(longPressGesture, panGesture, tapGesture),
+    [longPressGesture, panGesture, tapGesture],
+  );
 
   const capsuleStyle = useAnimatedStyle(() => ({
     transform: [
