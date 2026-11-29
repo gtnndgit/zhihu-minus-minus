@@ -362,8 +362,8 @@ export function FloatingCommentPill({
     () =>
       Gesture.LongPress()
         .runOnJS(true)
-        .duration(MANAGE_LONG_PRESS_MS)
-        .maxDist(12)
+        .minDuration(MANAGE_LONG_PRESS_MS)
+        .maxDistance(12)
         .onStart(() => {
           highlight.value = -1;
           runOnJS(setManage)(true);
