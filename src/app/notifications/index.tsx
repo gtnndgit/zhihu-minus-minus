@@ -10,8 +10,9 @@ import {
   useNavigation,
   useRouter,
 } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
+import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import { getNotifications, markAllNotificationsRead } from '@/api/zhihu';
 import { ActionIcon, type ActionIconName } from '@/components/ActionIcon';
 import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
@@ -53,6 +54,29 @@ export default function NotificationScreen() {
   const isDark = colorScheme === 'dark';
   const borderColor = Colors[colorScheme].border;
   const [selectedType, setSelectedType] = useState('all');
+
+  // 中间区域左右滑切换通知类型（两侧已留给右缘返回手势带）。
+  const notifSwipeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .activeOffsetX(30)
+        .failOffsetY([-24, 24])
+        .onEnd((event) => {
+          if (Math.abs(event.translationX) < 40) return;
+          const currentIndex = NOTIFICATION_TYPES.findIndex(
+            (t) => t.value === selectedType,
+          );
+          if (currentIndex < 0) return;
+          const nextIndex =
+            event.translationX < 0
+              ? Math.min(currentIndex + 1, NOTIFICATION_TYPES.length - 1)
+              : Math.max(currentIndex - 1, 0);
+          if (nextIndex !== currentIndex)
+            setSelectedType(NOTIFICATION_TYPES[nextIndex].value);
+        }),
+    [selectedType],
+  );
 
   useEffect(() => {
     navigation.setOptions({ title: '消息通知' });
@@ -272,6 +296,7 @@ export default function NotificationScreen() {
         </ScrollView>
       </View>
 
+      <GestureDetector gesture={notifSwipeGesture}>
       <FlashList
         data={notifications}
         keyExtractor={(item) => String(item.id)}
@@ -315,6 +340,7 @@ export default function NotificationScreen() {
           ) : null
         }
       />
+      </GestureDetector>
       <RightEdgeBackBand />
     </View>
   );

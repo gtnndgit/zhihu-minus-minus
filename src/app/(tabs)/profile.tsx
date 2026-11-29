@@ -9,6 +9,7 @@ import { getMe, getMemberWithFallback } from '@/api/zhihu';
 import { AuthStorageNotice } from '@/components/AuthStorageNotice';
 import { BouncyButton } from '@/components/BouncyButton';
 import { BottomSheet } from '@/components/overlays/BottomSheet';
+import { RightEdgeBackBand } from '@/components/RightEdgeBackBand';
 import { SheetScrollView } from '@/components/overlays/SheetScrollView';
 import { MyProfileScrollView } from '@/components/profile/MyProfileScrollView';
 import { QueryErrorView } from '@/components/QueryErrorView';
@@ -40,6 +41,8 @@ export default function ProfileScreen({
 }: ProfileScreenProps) {
   const colorScheme = useColorScheme();
   const router = useRouter();
+  // 我的页双边缘滑回首页（自用改造）。
+  const goHome = React.useCallback(() => router.navigate('/'), [router]);
   const queryClient = useQueryClient();
   const accentColor = useThemeColor({}, 'primary');
   const accentBgColor = useThemeColor({}, 'primaryTransparent');
@@ -493,6 +496,9 @@ export default function ProfileScreen({
           </View>
         )}
       </MyProfileScrollView>
+
+      <RightEdgeBackBand edge="left" onSwipe={goHome} />
+      <RightEdgeBackBand edge="right" onSwipe={goHome} />
 
       <BottomSheet
         visible={accountModalVisible}
