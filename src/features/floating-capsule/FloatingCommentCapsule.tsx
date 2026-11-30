@@ -248,6 +248,7 @@ export function FloatingCommentCapsule(props: FloatingCapsuleProps) {
     () =>
       Gesture.LongPress()
         .minDuration(300)
+        .maxDistance(10000)
         .shouldCancelWhenOutside(false) // 关闭默认的"手指移出胶囊视图范围即取消"：
         // 拖选必然超出胶囊本体（48×48）的边界，开着它手指一出界长按就取消。
         // 不用 maxDistance 做"激活前区分拖动意图"：它激活前后全程生效，
